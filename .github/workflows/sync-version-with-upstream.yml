@@ -8,17 +8,29 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+permissions:
+  contents: write  # Let the default token commit and push.
 jobs:
   sync:
     name: 🔄 Sync version with upstream
     environment: "Candidate Branch"
     runs-on: ubuntu-latest
     steps:
+      - name: 🔑 Load deploy key
+        if: github.event_name != 'pull_request'
+        uses: webfactory/ssh-agent@dc588b651fe13675774614f8e6a936a468676387 # v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.DEPLOY_KEY }}
       - name: 🔄 Sync version with upstream
         uses: snapcrafters/ci/sync-version@main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          token: ${{ secrets.SNAPCRAFTERS_BOT_COMMIT }}
+          token: ${{ secrets.GITHUB_TOKEN }}
           update-script: |
+            if [[ -n "${SSH_AUTH_SOCK:-}" ]]; then
+              git remote set-url origin "git@github.com:${{ github.repository }}.git"
+            fi
             echo "Change me!"
             # This should be a script that looks for a new upstream version, and modifies the
             # snapcraft.yaml accordingly. For examples, take a look at:
